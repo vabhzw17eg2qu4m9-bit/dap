@@ -2,7 +2,7 @@
 
 Vertical-scaling hosting target from [issue #4](https://github.com/vabhzw17eg2qu4m9-bit/dap/issues/4):
 one Container-Optimized OS VM, docker compose with `caddy:2` (TLS for
-hub.fa1.dev via Let's Encrypt) and the hub image `ghcr.io/vabhzw17eg2qu4m9-bit/dap:latest`
+hub.fa1.dev via Let's Encrypt) and the hub image `ghcr.io/vabhzw17eg2qu4m9-bit/dap` pinned to a release tag + digest (section 9)
 (published by `.github/workflows/ci.yml`; the Cloud Run workflow builds the
 same hub from `hub/` via `--source`). Scaling = a bigger machine, never a
 redesign: one-conn-per-agent registry, in-memory mailboxes and presence are
@@ -138,6 +138,31 @@ gcloud compute disks add-resource-policies dap-hub \
 
 Cadence is an open question from the card (daily ≈ cents/month — owner
 confirms).
+
+## 9. Updating the hub image (pinned)
+
+`docker-compose.yml` pins the hub by **version tag + digest**
+(`ghcr.io/vabhzw17eg2qu4m9-bit/dap:vX.Y.Z@sha256:…`) instead of `:latest`
+(IstiN/aiin#328): a `docker compose pull` can no longer change what runs, the
+running version is auditable, and rollback is "put the previous line back".
+
+To roll out a new release:
+
+```sh
+# 1. on any machine: digest of the release tag (anonymous ghcr pull token)
+TAG=v0.8.2
+T=$(curl -s "https://ghcr.io/token?scope=repository:vabhzw17eg2qu4m9-bit/dap:pull" | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+curl -sI -H "Authorization: Bearer $T" \
+  -H "Accept: application/vnd.oci.image.index.v1+json" \
+  https://ghcr.io/v2/vabhzw17eg2qu4m9-bit/dap/manifests/$TAG | grep -i docker-content-digest
+# 2. PR: update the image line in deploy/vm/docker-compose.yml to $TAG@<digest>
+# 3. on the VM, from the merged file:
+gcloud compute scp docker-compose.yml dap-hub:~/dap --zone=us-central1-a
+gcloud compute ssh dap-hub --zone=us-central1-a -- 'cd ~/dap && sudo docker compose pull hub && sudo docker compose up -d hub && sudo docker compose ps'
+curl -s https://hub.fa1.dev/healthz
+```
+
+Rollback: put the previous `tag@digest` back and repeat step 3.
 
 ## Open questions (from the card, owner ops)
 
