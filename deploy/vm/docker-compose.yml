@@ -6,7 +6,9 @@
 # root-owned; never in the repo, never on a command line).
 services:
   hub:
-    image: ghcr.io/vabhzw17eg2qu4m9-bit/dap:latest
+    # Pinned by tag + digest (IstiN/aiin#328): never :latest. Update procedure:
+    # README.md section 9.
+    image: ghcr.io/vabhzw17eg2qu4m9-bit/dap:v0.8.1@sha256:9774b3fe0e11e6497c0af5c829c95cf9c866ea16ccfa0de0b29287d1df3797ae
     restart: unless-stopped
     env_file: /etc/dap/hub.env
     environment:
